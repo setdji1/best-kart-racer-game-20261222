@@ -91,8 +91,8 @@ function drawSky(ctx, w, h, skyOffset, time) {
   }
 }
 
-function drawRoadside(ctx, kind, x, y, scale, time, seed) {
-  const s = scale * 5200;
+function drawRoadside(ctx, kind, x, y, roadW, time, seed) {
+  const s = roadW * 0.15;
   if (s < 2) return;
   if (kind === 'lantern') {
     ctx.strokeStyle = '#3a2418';
@@ -264,14 +264,19 @@ export function drawKart(ctx, racer, x, y, size, steer, time, opts = {}) {
     ctx.lineTo(side * w * 0.3, -h * 0.44 + steer * side * h * 0.03);
     ctx.stroke();
   }
-  const helmetGrad = ctx.createRadialGradient(-w * 0.07, -h * 0.98, w * 0.03, 0, -h * 0.9, w * 0.24);
+  const helmetGrad = ctx.createRadialGradient(-w * 0.05, -h * 0.95, w * 0.02, 0, -h * 0.88, w * 0.19);
   helmetGrad.addColorStop(0, '#ffffff');
   helmetGrad.addColorStop(0.45, racer.helmet);
   helmetGrad.addColorStop(1, racer.body);
   ctx.fillStyle = helmetGrad;
-  ctx.beginPath(); ctx.arc(0, -h * 0.88, w * 0.205, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -h * 0.87, w * 0.165, 0, Math.PI * 2); ctx.fill();
+  // Helmet centre stripe and rear strap, clipped to the shell.
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, -h * 0.87, w * 0.165, 0, Math.PI * 2); ctx.clip();
   ctx.fillStyle = racer.trim;
-  ctx.beginPath(); ctx.ellipse(0, -h * 0.99, w * 0.075, h * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-w * 0.045, -h * 1.05, w * 0.09, h * 0.36);
+  ctx.fillRect(-w * 0.17, -h * 0.82, w * 0.34, h * 0.045);
+  ctx.restore();
   // Exhausts
   ctx.fillStyle = '#565664';
   ctx.fillRect(-w * 0.22, -h * 0.2, w * 0.1, h * 0.09);
@@ -287,7 +292,7 @@ export function drawKart(ctx, racer, x, y, size, steer, time, opts = {}) {
   }
   ctx.restore();
   if (opts.label) {
-    ctx.font = `800 ${Math.max(11, size * 0.13)}px system-ui, sans-serif`;
+    ctx.font = `800 ${clamp(size * 0.11, 11, 18)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     const label = opts.label;
     const tw = ctx.measureText(label).width + 14;
@@ -358,8 +363,6 @@ export function renderRace(ctx, w, h, state) {
     project(seg.p2, player.lane * ROAD_W - x - dx, camY, camWorldZ, w, h);
     x += dx;
     dx += seg.curve;
-    seg.p1.world.z = seg.index * SEG_LEN + (looped ? track.length : 0);
-    seg.p2.world.z = (seg.index + 1) * SEG_LEN + (looped ? track.length : 0);
     if (seg.p1.camera.z <= CAM_DEPTH || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= maxY) continue;
     drawn.push(seg);
 
@@ -436,12 +439,12 @@ export function renderRace(ctx, w, h, state) {
     ctx.beginPath(); ctx.rect(0, 0, w, clipH); ctx.clip();
     for (const sprite of seg.sprites) {
       const sx = seg.p1.screen.x + sprite.offset * seg.p1.screen.w;
-      drawRoadside(ctx, sprite.kind, sx, seg.p1.screen.y, seg.p1.screen.scale, time, seg.index);
+      drawRoadside(ctx, sprite.kind, sx, seg.p1.screen.y, seg.p1.screen.w, time, seg.index);
     }
     for (const box of seg.itemBoxes) {
       if (box.taken > 0) continue;
       const bx = seg.p1.screen.x + box.lane * seg.p1.screen.w;
-      drawItemBox(ctx, bx, seg.p1.screen.y, Math.max(6, seg.p1.screen.w * 0.3), time, seg.index + box.lane * 10);
+      drawItemBox(ctx, bx, seg.p1.screen.y, clamp(seg.p1.screen.w * 0.17, 6, 88), time, seg.index + box.lane * 10);
     }
     if (seg.index === 1) drawGantry(ctx, seg.p1.screen.x, seg.p1.screen.y, seg.p1.screen.w, seg.p1.screen.scale, time);
     ctx.restore();
@@ -462,7 +465,7 @@ export function renderRace(ctx, w, h, state) {
     const rel = rocket.progress - player.progress;
     if (rel < -600 || rel > DRAW_DIST * SEG_LEN) continue;
     const pos = screenPos(rocket.progress, rocket.lane);
-    const r = Math.max(5, pos.roadW * 0.16);
+    const r = clamp(pos.roadW * 0.09, 5, 27);
     const ry = pos.y - r * 1.5 + Math.sin(time * 9) * r * 0.15;
     const g = ctx.createRadialGradient(pos.x, ry, 1, pos.x, ry, r * 2.1);
     g.addColorStop(0, 'rgba(255,214,120,0.9)');
@@ -478,11 +481,11 @@ export function renderRace(ctx, w, h, state) {
   // Rival karts.
   const rivals = racers.filter((r) => !r.isPlayer)
     .map((r) => ({ r, rel: r.progress - player.progress }))
-    .filter(({ rel }) => rel > -2600 && rel < DRAW_DIST * SEG_LEN * 0.92)
+    .filter(({ rel }) => rel > 250 && rel < DRAW_DIST * SEG_LEN * 0.92)
     .sort((a, b) => b.rel - a.rel);
   for (const { r, rel } of rivals) {
     const pos = screenPos(r.progress, r.lane);
-    const size = clamp(pos.roadW * 0.52, 8, w * 0.34);
+    const size = clamp(pos.roadW * 0.3, 8, w * 0.185);
     const bounce = Math.abs(Math.sin(time * 11 + r.wobble)) * size * 0.02 * (r.speed / state.maxSpeed);
     drawKart(ctx, r, pos.x, pos.y - bounce, size, clamp((r.lane - player.lane) * 0.4, -1, 1), time,
       { label: rel < 15000 && rel > -100 ? `${state.positions.get(r)} ${r.name}` : null });

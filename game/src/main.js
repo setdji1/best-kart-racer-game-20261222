@@ -367,15 +367,15 @@ function stageShot(name) {
     p.lane = -0.55;
     p.speed = MAX_SPEED * 0.88;
     p.shield = 6;
-    p.item = 'pepper';
+    p.item = 'lantern';
     state.drifting = true;
     state.driftDir = -1;
     state.driftCharge = 1.4;
     state.steerVisual = -0.9;
     state.racers.forEach((r, i) => {
       if (!r.isPlayer) {
-        r.progress = p.progress + [2600, -1800, 4800, -4600, 7200, -7600, 1100][i - 1];
-        r.lane = [0.4, -0.3, 0.1, 0.55, -0.5, 0.2, -0.65][i - 1];
+        r.progress = p.progress + [2600, -1800, 4800, -4600, 7200, -7600, 2100][i - 1];
+        r.lane = [0.4, -0.3, 0.1, 0.55, -0.5, 0.2, 0.72][i - 1];
         r.speed = MAX_SPEED * 0.9;
         if (i === 7) r.spin = 0.9;
       }
@@ -386,7 +386,7 @@ function stageShot(name) {
   } else if (name === 'finish') {
     state.phase = 'finish';
     state.raceTime = 168.4;
-    p.progress = L * TOTAL_LAPS + 1400;
+    p.progress = L * TOTAL_LAPS - 900;
     p.lane = 0.05;
     p.speed = MAX_SPEED * 0.7;
     p.finished = 168.4;

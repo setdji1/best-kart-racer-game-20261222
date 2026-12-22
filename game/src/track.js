@@ -69,11 +69,11 @@ export function buildTrack() {
     if (i % 23 === 11) seg.sprites.push({ kind: 'hut', offset: i % 46 === 11 ? -3.8 : 3.8 });
   }
   // Item-box rows across the road, boost pads on the racing line.
-  for (const at of [70, 150, 235, 320, 405]) {
+  for (const at of [70, 150, 235, 320, 405, 500, 600, 700, 800]) {
     const seg = segs[at % n];
     seg.itemBoxes = [-0.55, 0, 0.55].map((lane) => ({ lane, taken: 0 }));
   }
-  for (const at of [118, 268, 372, 452]) segs[at % n].boostPad = 0.35;
+  for (const at of [118, 268, 372, 452, 560, 660, 770]) segs[at % n].boostPad = 0.35;
   // The plank shortcut: hug the far-left planks through the lagoon bend
   // and the shallows stop dragging you down.
   for (let i = 0; i < n; i++) if (i > n * 0.58 && i < n * 0.66) segs[i].shortcut = true;
@@ -81,25 +81,22 @@ export function buildTrack() {
 }
 
 export const findSegment = (track, z) =>
-  track.segments[Math.floor(z / SEG_LEN) % track.count];
+  track.segments[((Math.floor(z / SEG_LEN) % track.count) + track.count) % track.count];
 
 export const wrapDistance = (track, z) => ((z % track.length) + track.length) % track.length;
 
-// Minimap outline of the loop, integrated from the curve of each segment.
-export function minimapPoints(track) {
+// Minimap outline of the Lagoon Loop: a rounded circuit with a lagoon
+// kink, parameterized by race progress fraction.
+export function minimapPoints() {
   const pts = [];
-  let x = 0, y = 0, heading = -Math.PI / 2;
-  for (const seg of track.segments) {
-    heading += seg.curve * 0.0016;
-    x += Math.cos(heading) * 2.2;
-    y += Math.sin(heading) * 2.2;
-    pts.push({ x, y });
+  const N = 160;
+  for (let i = 0; i < N; i++) {
+    const t = (i / N) * Math.PI * 2 - Math.PI / 2;
+    const r = 1 + 0.16 * Math.sin(t * 3 + 0.7) + 0.07 * Math.cos(t * 5);
+    pts.push({
+      x: 0.5 + Math.cos(t) * 0.42 * r,
+      y: 0.5 + Math.sin(t) * 0.4 * r,
+    });
   }
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  return pts.map((p) => ({
-    x: (p.x - minX) / Math.max(1, maxX - minX),
-    y: (p.y - minY) / Math.max(1, maxY - minY),
-  }));
+  return pts;
 }
